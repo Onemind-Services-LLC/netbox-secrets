@@ -180,13 +180,32 @@ class TemplateContentTestCase(TestCase):
         children = view.get_children(request, self.device)
         self.assertIn(self.secret, list(children))
 
-    def test_secret_add_button(self):
-        template_content = importlib.import_module('netbox_secrets.template_content')
-        Button = template_content.secret_add_button('dcim.device')
-        button = Button(context={'object': self.device})
-        with mock.patch.object(button, 'render', return_value='ok') as render:
-            self.assertEqual(button.buttons(), 'ok')
-            render.assert_called_once()
+    def test_tab_add_button(self):
+        # The tab-mode Add button lives on the secrets tab toolbar: the children
+        # template includes the same prefilled add-button partial the card footer
+        # uses. It links to secret_add with the assigned object and return URL,
+        # and only renders for users holding the add permission.
+        from types import SimpleNamespace
+
+        from django.template.loader import render_to_string
+        from django.test import RequestFactory
+
+        request = RequestFactory().get(f'/dcim/devices/{self.device.pk}/secrets/')
+
+        def render(add_secret):
+            context = {
+                'object': self.device,
+                'request': request,
+                'perms': SimpleNamespace(netbox_secrets=SimpleNamespace(add_secret=add_secret)),
+            }
+            return render_to_string('netbox_secrets/inc/secret_add_button.html', context)
+
+        self.assertNotIn('Add Secret', render(False))
+        content = render(True)
+        self.assertIn('Add Secret', content)
+        self.assertIn(f'assigned_object_id={self.device.pk}', content)
+        self.assertIn('assigned_object_type=', content)
+        self.assertIn(f'return_url=/dcim/devices/{self.device.pk}/secrets/', content)
 
     def test_template_content_operational_error(self):
         with override_settings(PLUGINS_CONFIG={'netbox_secrets': {'apps': ['dcim.device']}}):
