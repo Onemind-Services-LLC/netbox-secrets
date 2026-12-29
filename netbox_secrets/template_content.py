@@ -54,6 +54,7 @@ def tab_view(_model):
         table = SecretTable
         filterset = SecretFilterSet
         filterset_form = SecretFilterForm
+        template_name = 'netbox_secrets/secret_children.html'
         tab = ViewTab(
             label='Secrets',
             badge=lambda obj: obj.secrets.count(),
@@ -69,18 +70,6 @@ def tab_view(_model):
     register_model_view(_model, name='secrets')(ModelTabView)
 
 
-def secret_add_button(_app_model):
-    class Button(PluginTemplateExtension):
-        models = [_app_model]
-
-        def buttons(self):
-            return self.render(
-                'netbox_secrets/inc/secret_add_button.html',
-            )
-
-    return Button
-
-
 # Generate plugin extensions for the defined classes
 try:
     for app_model in plugin_settings.get('apps'):
@@ -90,7 +79,6 @@ try:
         display = get_display_on(app_model)
 
         if display == 'tab_view':
-            template_extensions.append(secret_add_button(app_model))
             tab_view(ContentType.objects.get(app_label=app_label, model=model).model_class())
         else:
             dynamic_klass = type(
